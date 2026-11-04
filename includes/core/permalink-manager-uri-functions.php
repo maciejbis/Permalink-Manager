@@ -129,7 +129,7 @@ class Permalink_Manager_URI_Functions {
 			$search_query = preg_quote( $search_query, '/' );
 
 			foreach ( $custom_permalinks as $id => $uri ) {
-				if ( preg_match( "/\b$search_query\b/i", $uri ) ) {
+				if ( preg_match( "/$search_query/i", $uri ) ) {
 					if ( $content_type == 'taxonomies' && ( strpos( $id, 'tax-' ) !== false ) ) {
 						$found[] = (int) abs( filter_var( $id, FILTER_SANITIZE_NUMBER_INT ) );
 					} else if ( $content_type == 'posts' && is_numeric( $id ) ) {

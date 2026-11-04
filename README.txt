@@ -6,10 +6,10 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Tags: permalinks, custom permalinks, permalink, woocommerce permalinks, custom permalink
 Requires at least: 5.3.0
 Requires PHP: 5.4
-Tested up to: 7.1
-Stable tag: 2.6.1
+Tested up to: 7.2
+Stable tag: 2.6.2
 
-Permalink Manager extends WordPress’s native permalink functionality, giving you more control over URL structures for custom post types, and taxonomies.
+Permalink Manager extends WordPress’s native permalink settings, giving you more control over URL structures for custom post types and taxonomies.
 
 == Description ==
 
@@ -93,7 +93,11 @@ It is because Permalink Manager overwrites one of the core WordPress functionali
 
 == Changelog ==
 
-= 2.6.1 =
+= 2.6.2 (November 4, 2026) =
+* Dev - Added support for WPML 5.0+ custom URL language codes (e.g. /pt/ instead of /pt-pt/)
+* Security - Patched a XSS vulnerability (CVE-2026-122222) in the "URI Editor" via percent-encoded post and term slugs.
+
+= 2.6.1 (October 13, 2026) =
 * Dev - Updated Permalink_Manager_Helper_Functions::encode_uri() so that percent-encoded characters are lowercased in the same way as native permalinks
 * Dev - Minor code improvements
 

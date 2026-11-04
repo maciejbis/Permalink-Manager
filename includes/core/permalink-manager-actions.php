@@ -88,7 +88,7 @@ class Permalink_Manager_Actions {
 
 		if ( ! empty( $query_args ) ) {
 			$sendback = remove_query_arg( array_keys( $query_args ), wp_get_referer() );
-			$sendback = add_query_arg( array_filter( $query_args ), $sendback );
+			$sendback = add_query_arg( urlencode_deep( array_filter( $query_args ) ), $sendback );
 
 			wp_safe_redirect( $sendback );
 			exit;

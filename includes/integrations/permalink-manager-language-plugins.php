@@ -133,10 +133,11 @@ class Permalink_Manager_Language_Plugins {
 	 * Return the language code string for specific post or term
 	 *
 	 * @param string|int|WP_Post|WP_Term $element
+	 * @param bool $for_url True if "Language Code" setting should be used instead of original language code
 	 *
 	 * @return false|string
 	 */
-	public static function get_language_code( $element ) {
+	public static function get_language_code( $element, $for_url = false ) {
 		global $TRP_LANGUAGE, $icl_adjust_id_url_filter_off, $sitepress, $polylang, $wpml_post_translations, $wpml_term_translations;
 
 		// Disable WPML adjust ID filter
@@ -192,6 +193,12 @@ class Permalink_Manager_Language_Plugins {
 			}
 
 			$lang_code = ( ! empty( $force_current_lang ) ) ? $force_current_lang : apply_filters( 'wpml_element_language_code', null, array( 'element_id' => $element_id, 'element_type' => $element_type ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+			// Return "Language Code" instead of the original language code (WPML 5.0+)
+			if ( $for_url ) {
+				$url_lang_map = apply_filters( 'wpml_language_codes_map', array( $lang_code => $lang_code ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+				$lang_code    = ( ! empty( $url_lang_map[ $lang_code ] ) && is_string( $url_lang_map[ $lang_code ] ) ) ? $url_lang_map[ $lang_code ] : $lang_code;
+			}
 		}
 
 		// Enable WPML adjust ID filter
@@ -556,8 +563,33 @@ class Permalink_Manager_Language_Plugins {
 	function detect_uri_language( $uri_parts, $request_url, $endpoints ) {
 		global $sitepress_settings, $polylang;
 
+		$wpml_url_codes  = array(); // WPML only: lowercase URL code => internal code, e.g. "pt" => "pt-pt"
+		$wpml_canonicals = array(); // WPML only: internal code => lowercase canonical URL code, e.g. "pt-pt" => "pt"
+
 		if ( ! empty( $sitepress_settings['active_languages'] ) ) {
-			$languages_list = (array) $sitepress_settings['active_languages'];
+			$wpml_codes = array();
+			foreach ( (array) $sitepress_settings['active_languages'] as $code ) {
+				if ( is_string( $code ) && '' !== $code ) {
+					$wpml_codes[ $code ] = $code;
+				}
+			}
+
+			// WPML 5.0+ can use a different code in URLs ("pt" for "pt-pt"); older versions return the codes unchanged
+			$codes_map = apply_filters( 'wpml_language_codes_map', $wpml_codes ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+			foreach ( $wpml_codes as $code ) {
+				$url_code = ( isset( $codes_map[ $code ] ) && is_string( $codes_map[ $code ] ) && '' !== $codes_map[ $code ] ) ? strtolower( $codes_map[ $code ] ) : strtolower( $code );
+
+				$wpml_canonicals[ $code ] = $url_code;
+				$wpml_url_codes           += array( $url_code => $code ); // "+=" keeps the first language that claimed a URL code
+			}
+
+			// Like WPML, still accept the internal code in the URL (/pt-pt/ resolves to "pt-pt")
+			$wpml_url_codes += array_change_key_case( $wpml_codes );
+
+			$languages_list = array_map( function ( $url_code ) {
+				return preg_quote( $url_code, '/' );
+			}, array_keys( $wpml_url_codes ) );
 		} else if ( function_exists( 'pll_languages_list' ) ) {
 			$languages_array = pll_languages_list();
 			$languages_list  = ( is_array( $languages_array ) ) ? $languages_array : "";
@@ -597,7 +629,18 @@ class Permalink_Manager_Language_Plugins {
 		if ( ! empty( $languages_list ) ) {
 			preg_match( "/^(?:({$languages_list})\/)?(.+?)(?|\/({$endpoints})(?|\/(.*)|$)|\/()([\d]+)\/?)?$/i", $request_url, $regex_parts );
 
-			$uri_parts['lang']           = ( ! empty( $regex_parts[1] ) ) ? $regex_parts[1] : $default_language;
+			$uri_parts['lang'] = ( ! empty( $regex_parts[1] ) ) ? $regex_parts[1] : $default_language;
+
+			// WPML: turn the URL code back into the internal code ("pt" => "pt-pt") and flag non-canonical codes ("pt-pt" instead of "pt")
+			if ( $wpml_url_codes && ! empty( $regex_parts[1] ) && isset( $wpml_url_codes[ strtolower( $regex_parts[1] ) ] ) ) {
+				$detected_lang     = strtolower( $regex_parts[1] );
+				$uri_parts['lang'] = $wpml_url_codes[ $detected_lang ];
+
+				if ( $wpml_canonicals[ $uri_parts['lang'] ] !== $detected_lang ) {
+					$uri_parts['flag'] = 'language_mismatch';
+				}
+			}
+
 			$uri_parts['uri']            = ( ! empty( $regex_parts[2] ) ) ? $regex_parts[2] : "";
 			$uri_parts['endpoint']       = ( ! empty( $regex_parts[3] ) ) ? $regex_parts[3] : "";
 			$uri_parts['endpoint_value'] = ( ! empty( $regex_parts[4] ) ) ? $regex_parts[4] : "";
@@ -619,7 +662,7 @@ class Permalink_Manager_Language_Plugins {
 		global $sitepress_settings, $polylang;
 
 		if ( ! empty( $element ) && empty( $language_code ) ) {
-			$language_code = self::get_language_code( $element );
+			$language_code = self::get_language_code( $element, true );
 
 			// Last instance - use language parameter from &_GET array
 			$language_code = ( is_admin() && empty( $language_code ) && ! empty( $_GET['lang'] ) ) ? sanitize_key( $_GET['lang'] ) : $language_code; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -686,7 +729,7 @@ class Permalink_Manager_Language_Plugins {
 	function append_lang_prefix( $permalink, $element ) {
 		global $sitepress_settings;
 
-		$language_code         = self::get_language_code( $element );
+		$language_code         = self::get_language_code( $element, true );
 		$default_language_code = self::get_default_language();
 
 		// Last instance - use language parameter from &_GET array
@@ -871,7 +914,7 @@ class Permalink_Manager_Language_Plugins {
 		} else if ( ! empty( $_POST['action'] ) && $_POST['action'] == 'pm_save_permalink' && defined( 'ICL_LANGUAGE_CODE' ) ) {
 			$language_code = ICL_LANGUAGE_CODE;
 		} else {
-			$language_code = self::get_language_code( $element );
+			$language_code = self::get_language_code( $element, true );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 

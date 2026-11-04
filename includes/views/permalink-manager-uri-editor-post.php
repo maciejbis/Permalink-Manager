@@ -30,7 +30,7 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 	 */
 	public function display_admin_section() {
 		$output = "<form id=\"permalinks-post-types-table\" class=\"slugs-table\" method=\"post\">";
-		$output .= wp_nonce_field( 'permalink-manager', 'uri_editor_nonce' );
+		$output .= wp_nonce_field( 'permalink-manager', 'uri_editor_nonce', true, false );
 		$output .= Permalink_Manager_UI_Elements::generate_option_field( 'pm_session_id', array( 'value' => uniqid(), 'type' => 'hidden' ) );
 
 		// Bypass
@@ -90,25 +90,27 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 	public function column_default( $item, $column_name ) {
 		global $permalink_manager_options;
 
-		if ( Permalink_Manager_Helper_Functions::is_front_page( $item['ID'] ) ) {
+		$item_id = (int) $item['ID'];
+
+		if ( Permalink_Manager_Helper_Functions::is_front_page( $item_id ) ) {
 			$uri           = '';
-			$permalink     = Permalink_Manager_Permastructure_Functions::get_permalink_base( $item['ID'] );
+			$permalink     = Permalink_Manager_Permastructure_Functions::get_permalink_base( $item_id );
 			$is_front_page = true;
 		} else {
 			$is_draft      = ( $item["post_status"] == 'draft' ) ? true : false;
-			$uri           = Permalink_Manager_URI_Functions_Post::get_post_uri( $item['ID'], true, $is_draft );
+			$uri           = Permalink_Manager_URI_Functions_Post::get_post_uri( $item_id, true, $is_draft );
 			$uri           = ( ! empty( $permalink_manager_options['general']['decode_uris'] ) ) ? urldecode( $uri ) : $uri;
-			$permalink     = get_permalink( $item['ID'] );
+			$permalink     = get_permalink( $item_id );
 			$is_front_page = false;
 		}
 
-		$field_args_base = array( 'type' => 'text', 'value' => $uri, 'without_label' => true, 'input_class' => 'custom_uri', 'extra_atts' => "data-element-id=\"{$item['ID']}\"" );
+		$field_args_base = array( 'type' => 'text', 'value' => $uri, 'without_label' => true, 'input_class' => 'custom_uri', 'extra_atts' => sprintf( 'data-element-id="%d"', $item_id ) );
 		$post_title      = sanitize_text_field( $item['post_title'] );
 
 		$post_statuses_array            = Permalink_Manager_Helper_Functions::get_post_statuses();
 		$post_statuses_array['inherit'] = __( 'Inherit (Attachment)', 'permalink-manager' );
 
-		$output = apply_filters( 'permalink_manager_uri_editor_column_content', '', $column_name, get_post( $item['ID'] ) );
+		$output = apply_filters( 'permalink_manager_uri_editor_column_content', '', $column_name, get_post( $item_id ) );
 		if ( ! empty( $output ) ) {
 			return $output;
 		}
@@ -116,49 +118,51 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 		switch ( $column_name ) {
 			case 'item_uri':
 				// Get auto-update settings
-				$auto_update_val = get_post_meta( $item['ID'], "auto_update_uri", true );
+				$auto_update_val = get_post_meta( $item_id, "auto_update_uri", true );
 				$auto_update_uri = ( ! empty( $auto_update_val ) ) ? $auto_update_val : $permalink_manager_options["general"]["auto_update_uris"];
 
 				if ( $is_front_page ) {
 					$field_args_base['disabled']       = true;
-					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', __( 'URI Editor is disabled because a custom permalink cannot be set for a front page.', 'permalink-manager' ) );
-				} else if ( Permalink_Manager_Helper_Functions::is_draft_excluded( (int) $item['ID'] ) ) {
+					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', esc_html__( 'URI Editor is disabled because a custom permalink cannot be set for a front page.', 'permalink-manager' ) );
+				} else if ( Permalink_Manager_Helper_Functions::is_draft_excluded( $item_id ) ) {
 					$field_args_base['disabled']       = true;
-					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', __( 'URI Editor disabled due to "Exclude drafts & pending posts" setting and the post status.', 'permalink-manager' ) );
+					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', esc_html__( 'URI Editor disabled due to "Exclude drafts & pending posts" setting and the post status.', 'permalink-manager' ) );
 				} else if ( $auto_update_uri == 1 ) {
 					$field_args_base['readonly']       = true;
-					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', __( 'The above permalink will be automatically updated and is locked for editing.', 'permalink-manager' ) );
+					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', esc_html__( 'The above permalink will be automatically updated and is locked for editing.', 'permalink-manager' ) );
 				} else if ( $auto_update_uri == 2 ) {
 					$field_args_base['disabled']       = true;
-					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', __( 'URI Editor disabled due to "Permalink update" setting.', 'permalink-manager' ) );
+					$field_args_base['append_content'] = sprintf( '<p class="small uri_locked">%s %s</p>', '<span class="dashicons dashicons-lock"></span>', esc_html__( 'URI Editor disabled due to "Permalink update" setting.', 'permalink-manager' ) );
 				}
 
 				$output = '<div class="custom_uri_container">';
-				$output .= Permalink_Manager_UI_Elements::generate_option_field( "uri[{$item['ID']}]", $field_args_base );
+				$output .= Permalink_Manager_UI_Elements::generate_option_field( "uri[{$item_id}]", $field_args_base );
 				$output .= "<span class=\"duplicated_uri_alert\"></span>";
-				$output .= sprintf( "<a class=\"small post_permalink\" href=\"%s\" target=\"_blank\"><span class=\"dashicons dashicons-admin-links\"></span> %s</a>", $permalink, urldecode( $permalink ) );
+				$output .= sprintf( '<a class="small post_permalink" href="%s" target="_blank" rel="noopener noreferrer"><span class="dashicons dashicons-admin-links"></span> %s</a>', esc_url( $permalink ), esc_html( urldecode( $permalink ) ) );
 				$output .= '</div>';
 
 				return $output;
 
 			case 'item_title':
+				$post_status_label = ( isset( $post_statuses_array[ $item['post_status'] ] ) ) ? $post_statuses_array[ $item['post_status'] ] : $item['post_status'];
+
 				$output = esc_html( $post_title );
 				$output .= '<div class="extra-info small">';
-				$output .= sprintf( "<span><strong>%s:</strong> %s</span>", __( "Slug", "permalink-manager" ), urldecode( $item['post_name'] ) );
-				$output .= sprintf( " | <span><strong>%s:</strong> {$post_statuses_array[$item["post_status"]]}</span>", __( "Post status", "permalink-manager" ) );
-				$output .= apply_filters( 'permalink_manager_uri_editor_extra_info', '', $column_name, get_post( $item['ID'] ) );
+				$output .= sprintf( "<span><strong>%s:</strong> %s</span>", esc_html__( "Slug", "permalink-manager" ), esc_html( urldecode( $item['post_name'] ) ) );
+				$output .= sprintf( ' | <span><strong>%s:</strong> %s</span>', esc_html__( 'Post status', 'permalink-manager' ), esc_html( $post_status_label ) );
+				$output .= apply_filters( 'permalink_manager_uri_editor_extra_info', '', $column_name, get_post( $item_id ) );
 				$output .= '</div>';
 
 				$output .= '<div class="row-actions">';
-				$output .= sprintf( '<span class="edit"><a href="%1$s" title="%2$s">%2$s</a> | </span>', esc_url( get_edit_post_link( $item['ID'] ) ), __( 'Edit', 'permalink-manager' ) );
-				$output .= sprintf( '<span class="view"><a target="_blank" href="%1$s" title="%2$s %3$s" rel="permalink">%2$s</a> | </span>', esc_attr( $permalink ), __( 'View', 'permalink-manager' ), esc_html( $post_title ) );
-				$output .= sprintf( '<span class="id">#%s</span>', esc_html( $item['ID'] ) );
+				$output .= sprintf( '<span class="edit"><a href="%1$s" title="%2$s">%3$s</a> | </span>', esc_url( get_edit_post_link( $item_id ) ), esc_attr__( 'Edit', 'permalink-manager' ), esc_html__( 'Edit', 'permalink-manager' ) );
+				$output .= sprintf( '<span class="view"><a target="_blank" rel="noopener noreferrer permalink" href="%1$s" title="%2$s">%3$s</a> | </span>', esc_url( $permalink ), esc_attr( __( 'View', 'permalink-manager' ) . ' ' . $post_title ), esc_html__( 'View', 'permalink-manager' ) );
+				$output .= sprintf( '<span class="id">#%d</span>', $item_id );
 				$output .= '</div>';
 
 				return $output;
 
 			default:
-				return $item[ $column_name ];
+				return ( isset( $item[ $column_name ] ) ) ? esc_html( $item[ $column_name ] ) : '';
 		}
 	}
 
@@ -227,10 +231,10 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 	 * @return string
 	 */
 	public function search_box( $text = '', $input_id = '' ) {
-		$search_query = ( ! empty( $_REQUEST['s'] ) ) ? esc_attr( sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) ) : ""; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only WP_List_Table search value; no state change.
+		$search_query = ( isset( $_REQUEST['s'] ) && is_string( $_REQUEST['s'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only WP_List_Table search value; no state change.
 
 		$output = "<p class=\"search-box\">";
-		$output .= "<label class=\"screen-reader-text\" for=\"{$input_id}\">{$text}:</label>";
+		$output .= sprintf( '<label class="screen-reader-text" for="%s">%s:</label>', esc_attr( $input_id ), esc_html( $text ) );
 		$output .= Permalink_Manager_UI_Elements::generate_option_field( 's', array( 'value' => $search_query, 'type' => 'search' ) );
 		$output .= get_submit_button( $text, 'button', false, false, array( 'id' => 'search-submit', 'name' => 'search-submit' ) );
 		$output .= "</p>";
@@ -257,11 +261,9 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 
 		// Extra filters
 		$extra_filters = $attachment_support = '';
-		if ( ! empty( $_GET['month'] ) ) {
-			$month = gmdate( "n", strtotime( sanitize_key( $_GET['month'] ) ) );
-			$year  = gmdate( "Y", strtotime( sanitize_key( $_GET['month'] ) ) );
-
-			$extra_filters .= "AND month(post_date) = {$month} AND year(post_date) = {$year}";
+		$month_raw     = ( isset( $_GET['month'] ) && is_string( $_GET['month'] ) ) ? sanitize_key( wp_unslash( $_GET['month'] ) ) : '';
+		if ( preg_match( '/^(\d{4})-(\d{1,2})$/', $month_raw, $month_parts ) ) {
+			$extra_filters .= $wpdb->prepare( 'AND month(post_date) = %d AND year(post_date) = %d', (int) $month_parts[2], (int) $month_parts[1] );
 		}
 		// phpcs:enable
 
@@ -272,13 +274,14 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 
 		// Grab posts from database
 		$sql_parts['start'] = "SELECT * FROM {$wpdb->posts} AS p ";
-		if ( $search_query ) {
-			$sql_parts['where'] = "WHERE (LOWER(post_title) LIKE LOWER('%{$search_query}%') ";
+		if ( '' !== $search_query ) {
+			$sql_parts['where'] = $wpdb->prepare( 'WHERE (LOWER(post_title) LIKE LOWER(%s) ', '%' . $wpdb->esc_like( $search_query ) . '%' );
 
 			// Search in array with custom URIs
 			$found = Permalink_Manager_URI_Functions::find_uri( $search_query, false, 'posts' );
+			$found = ( ! empty( $found ) && is_array( $found ) ) ? array_filter( array_map( 'absint', $found ) ) : array();
 			if ( $found ) {
-				$sql_parts['where'] .= sprintf( "OR ID IN (%s)", implode( ',', $found ) );
+				$sql_parts['where'] .= sprintf( 'OR ID IN (%s) ', implode( ',', $found ) );
 			}
 			$sql_parts['where'] .= " ) AND ((post_status IN ($this->displayed_post_statuses) AND post_type IN ($this->displayed_post_types)) {$attachment_support}) {$extra_filters} ";
 		} else {
@@ -327,6 +330,7 @@ class Permalink_Manager_URI_Editor_Post extends WP_List_Table {
 		$orderby = ( ! empty( $_GET['orderby'] ) ) ? sanitize_sql_orderby( wp_unslash( $_GET['orderby'] ) ) : 'post_title';
 		$order   = ( ! empty( $_GET['order'] ) ) ? sanitize_sql_orderby( wp_unslash( $_GET['order'] ) ) : 'asc';
 		$result  = strnatcasecmp( $a[ $orderby ], $b[ $orderby ] );
+
 		// phpcs:enable
 
 		return ( $order === 'asc' ) ? $result : - $result;

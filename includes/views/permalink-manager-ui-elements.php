@@ -34,7 +34,7 @@ class Permalink_Manager_UI_Elements {
 		$field_type     = ( isset( $args['type'] ) ) ? $args['type'] : 'text';
 		$default        = ( isset( $args['default'] ) ) ? $args['default'] : '';
 		$label          = ( isset( $args['label'] ) ) ? $args['label'] : '';
-		$rows           = ( isset( $args['rows'] ) ) ? "rows=\"{$args['rows']}\"" : "rows=\"5\"";
+		$rows           = sprintf( 'rows="%d"', isset( $args['rows'] ) ? absint( $args['rows'] ) : 5 );
 		$description    = ( isset( $args['before_description'] ) ) ? $args['before_description'] : "";
 		$description    .= ( isset( $args['description'] ) ) ? "<p class=\"field-description description\">{$args['description']}</p>" : "";
 		$description    .= ( isset( $args['after_description'] ) ) ? $args['after_description'] : "";
@@ -42,10 +42,10 @@ class Permalink_Manager_UI_Elements {
 		$append_content = ( isset( $args['append_content'] ) ) ? "{$args['append_content']}" : "";
 
 		// Input attributes
-		$input_atts = ( ! empty( $args['input_class'] ) ) ? "class='{$args['input_class']}'" : '';
+		$input_atts = ( ! empty( $args['input_class'] ) ) ? sprintf( 'class="%s"', esc_attr( $args['input_class'] ) ) : '';
 		$input_atts .= ( ! empty( $args['readonly'] ) ) ? " readonly='readonly'" : '';
 		$input_atts .= ( ! empty( $args['disabled'] ) ) ? " disabled='disabled'" : '';
-		$input_atts .= ( ! empty( $args['placeholder'] ) ) ? " placeholder='{$args['placeholder']}'" : '';
+		$input_atts .= ( ! empty( $args['placeholder'] ) ) ? sprintf( ' placeholder="%s"', esc_attr( $args['placeholder'] ) ) : '';
 		$input_atts .= ( ! empty( $args['extra_atts'] ) ) ? " {$args['extra_atts']}" : '';
 
 		// Display the field if the related class exists
